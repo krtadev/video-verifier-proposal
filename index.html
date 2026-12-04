@@ -90,7 +90,8 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 <div class="col">
   <blockquote>“There's no linter for video. We have to build one.”<cite>Cardboard, Hard Problem #9: Verification</cite></blockquote>
   <h1>A proposal: verify edits with a custom fine-tuned decision model</h1>
-  <p>Cardboard's agent can make an edit in seconds. Knowing whether the edit is any good still takes a person watching it. My proposal is simple: Cardboard already knows the structure of every edit it makes, so hand that structure to a custom decision model, fine-tuned for video, that answers a fixed set of questions about it. Is the hook strong? Is the pacing right? Does it say what the user asked for? The answers come back as probabilities, and become fixes the agent can apply.</p>
+  <p>Cardboard's agent can make an edit in seconds. Knowing whether the edit is any good still takes a person watching it. My suggestion is fairly simple: Cardboard already knows the structure of every edit it makes, so hand that structure to a custom decision model, fine-tuned for video, that answers a fixed set of questions about it. Is the hook strong? Is the pacing right? Does it say what the user asked for? The answers come back as probabilities, and become fixes the agent can apply.</p>
+  <p>You've very likely thought about something like this already, so take it as one outside view and a general direction, not a finished design. It would need a lot of work and testing on real edits before it's useful.</p>
   <p>I'm suggesting it because it's <b>cheap and quick</b>: about a second and a tenth of a cent per video. That's cheap enough to run after every edit, which is what lets it learn taste over time.</p>
   <p class="assume"><b>My assumption:</b> I don't know Cardboard's internals. I've assumed it can give a verifier what it already holds for each edit: the user's request, the timeline of shots, the captions with their timings, and a few frames.</p>
 </div>
@@ -180,44 +181,16 @@ svg text{paint-order:stroke;stroke:var(--bg);stroke-width:4px}
 <section class="col">
   <h2>How it learns taste</h2>
   <p>Because the questions are fixed and the model is cheap, every edit can become a lesson. The model gives its answers, then the outcome scores them. Did the user keep the fix? When the larger models looked deeper, did they agree? And later, did viewers stay?</p>
-  <p>Viewer retention is the best signal because it's timed. If a lot of people leave in the first two seconds, that's a direct score for the hook question. Run this as an RL environment over many edits, keep fine-tuning on it, and the model's sense of what works moves toward what audiences actually do.</p>
-  <figure>
-    <div class="fig" id="ret" role="img" aria-label="Illustrative retention curves: a video opening on a logo loses many viewers in the first two seconds; one opening on the product keeps more. The gap scores the hook answer."><svg id="retsvg"></svg></div>
-    <figcaption>Illustrative, not real data. The gap in the first two seconds becomes the reward for the hook answer.</figcaption>
-  </figure>
+  <p>Viewer retention could be one of the most useful signals, because it's timed. If a lot of people leave in the first two seconds, that could serve as a score for the hook question. Run this as an RL environment over many edits, keep fine-tuning on it, and, if it works as I hope, the model's sense of what works moves toward what audiences actually do.</p>
 </section>
 
 <section class="col close">
-  <h2>What I'd do first</h2>
+  <h2>Where I'd start</h2>
   <p>Connect to Cardboard's real edit structure. Log every verdict together with what the user did about it. Then fine-tune a custom decision model on those logs and compare it with Jev on accuracy, speed and cost.</p>
+  <p>There's plenty here I may have wrong, and plenty I can't see from the outside: how Cardboard's edits are actually stored, which checks matter most to your users, and what you've already tried. I'd expect the details to change a lot once it meets real data.</p>
   <p class="big">I would love to discuss this further. I'm actively looking for roles where I can help with problems like this one.</p>
 </section>
 
 </main>
-<script>
-{
-  const box = document.getElementById("ret"), s = document.getElementById("retsvg");
-  const D = 12;
-  const before = (t) => t < 2 ? 100 - 24 * Math.min(1, t / 1.8) - 2 * t : 72 - 2.4 * (t - 2);
-  const after = (t) => 100 - 6 * Math.min(1, t / 1.8) - 2.2 * t;
-  const draw = () => {
-    const W = box.clientWidth, H = box.clientHeight, m = {l: 44, r: 12, t: 22, b: 30};
-    const x = (t) => m.l + (W - m.l - m.r) * t / D, y = (v) => m.t + (H - m.t - m.b) * (100 - v) / 60;
-    const line = (f) => { const p = []; for (let t = 0; t <= D + 1e-9; t += 0.1) p.push(`${x(t).toFixed(1)},${y(f(t)).toFixed(1)}`); return p.join(" "); };
-    const narrow = W < 520, lt = narrow ? 4 : 6;
-    let g = `<rect x="${x(0)}" y="${m.t}" width="${x(2) - x(0)}" height="${H - m.t - m.b}" fill="var(--fixbg)"/>`;
-    g += `<text x="${x(1)}" y="${m.t + 16}" text-anchor="middle" font-size="12" fill="var(--fix)" font-weight="700">hook</text>`;
-    for (const v of [100, 70, 40]) g += `<line x1="${m.l}" x2="${W - m.r}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line)"/><text x="${m.l - 8}" y="${y(v) + 4}" text-anchor="end" font-size="12" fill="var(--mute)">${v}%</text>`;
-    for (let t = 0; t <= D; t += narrow ? 4 : 2) g += `<text x="${x(t)}" y="${H - m.b + 18}" text-anchor="middle" font-size="12" fill="var(--mute)">${t}s</text>`;
-    g += `<polyline points="${line(after)}" fill="none" stroke="var(--pass)" stroke-width="2.5"/>`;
-    g += `<polyline points="${line(before)}" fill="none" stroke="var(--fix)" stroke-width="2.5"/>`;
-    g += `<text x="${x(lt)}" y="${y(after(lt)) - 10}" font-size="13" font-weight="700" fill="var(--pass)">opens on the product</text>`;
-    g += `<text x="${x(lt)}" y="${y(before(lt)) + 22}" font-size="13" font-weight="700" fill="var(--fix)">opens on a logo</text>`;
-    s.setAttribute("viewBox", `0 0 ${W} ${H}`);
-    s.innerHTML = g;
-  };
-  new ResizeObserver(draw).observe(box);
-}
-</script>
 </body>
 </html>
